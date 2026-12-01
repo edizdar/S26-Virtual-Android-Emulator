@@ -162,9 +162,25 @@ QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit {
     border-radius: 8px;
     padding: 6px 10px;
 }
+QComboBox:hover {
+    border-color: #4A7AF5;
+    background-color: #1D2536;
+}
 QComboBox::drop-down {
-    border: none;
-    width: 24px;
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 28px;
+    border-left: 1px solid #2C354A;
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+    background-color: #212A3C;
+}
+QComboBox::down-arrow {
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #D8E2F2;
 }
 QComboBox QAbstractItemView {
     background-color: #181E2B;
@@ -485,15 +501,15 @@ class SamsungS26Window(QMainWindow):
         self.cb_screen.addItems(list(SCREEN_PRESETS.keys()))
         form.addRow("Ekran Profili:", self.cb_screen)
 
-        self.sp_ram = QSpinBox()
-        self.sp_ram.setRange(2, 12)
-        self.sp_ram.setSuffix(" GB")
-        form.addRow("RAM Bellek:", self.sp_ram)
+        self.cb_ram = QComboBox()
+        for gb in (2, 3, 4, 6, 8, 10, 12):
+            self.cb_ram.addItem(f"{gb} GB", gb)
+        form.addRow("RAM Bellek:", self.cb_ram)
 
-        self.sp_cpu = QSpinBox()
-        self.sp_cpu.setRange(2, 8)
-        self.sp_cpu.setSuffix(" Çekirdek")
-        form.addRow("İşlemci (CPU):", self.sp_cpu)
+        self.cb_cpu = QComboBox()
+        for cores in (2, 4, 6, 8):
+            self.cb_cpu.addItem(f"{cores} Çekirdek", cores)
+        form.addRow("İşlemci (CPU):", self.cb_cpu)
 
         self.cb_hz = QComboBox()
         self.cb_hz.addItems(["60 Hz", "90 Hz", "120 Hz"])
@@ -505,11 +521,10 @@ class SamsungS26Window(QMainWindow):
         self.cb_gpu.addItem("Yazılım (Uyumluluk Modu)", "swiftshader_indirect")
         form.addRow("GPU Hızlandırma:", self.cb_gpu)
 
-        self.sp_storage = QSpinBox()
-        self.sp_storage.setRange(8, 64)
-        self.sp_storage.setSingleStep(4)
-        self.sp_storage.setSuffix(" GB")
-        form.addRow("Dahili Depolama:", self.sp_storage)
+        self.cb_storage = QComboBox()
+        for gb in (8, 16, 24, 32, 64):
+            self.cb_storage.addItem(f"{gb} GB", gb)
+        form.addRow("Dahili Depolama:", self.cb_storage)
 
         self.cb_cam_back = QComboBox()
         self.cb_cam_back.addItem("Sanal Sahne", "virtualscene")
@@ -685,8 +700,10 @@ class SamsungS26Window(QMainWindow):
         idx = self.cb_screen.findText(str(hw["screen_preset"]))
         if idx >= 0:
             self.cb_screen.setCurrentIndex(idx)
-        self.sp_ram.setValue(max(2, min(12, int(hw["ram_gb"]))))
-        self.sp_cpu.setValue(max(2, min(8, int(hw["cpu_cores"]))))
+        ram_idx = self.cb_ram.findData(int(hw["ram_gb"]))
+        self.cb_ram.setCurrentIndex(ram_idx if ram_idx >= 0 else 3)
+        cpu_idx = self.cb_cpu.findData(int(hw["cpu_cores"]))
+        self.cb_cpu.setCurrentIndex(cpu_idx if cpu_idx >= 0 else 2)
 
         hz_text = f"{hw['vsync']} Hz"
         hz_idx = self.cb_hz.findText(hz_text)
@@ -695,7 +712,8 @@ class SamsungS26Window(QMainWindow):
         gpu_idx = self.cb_gpu.findData(hw["gpu_mode"])
         self.cb_gpu.setCurrentIndex(gpu_idx if gpu_idx >= 0 else 0)
 
-        self.sp_storage.setValue(max(8, min(64, int(hw["storage_gb"]))))
+        st_idx = self.cb_storage.findData(int(hw["storage_gb"]))
+        self.cb_storage.setCurrentIndex(st_idx if st_idx >= 0 else 1)
 
         cb_idx = self.cb_cam_back.findData(hw["camera_back"])
         self.cb_cam_back.setCurrentIndex(cb_idx if cb_idx >= 0 else 0)
@@ -814,11 +832,11 @@ class SamsungS26Window(QMainWindow):
         hz_val = int(self.cb_hz.currentText().split()[0])
         settings = {
             "screen_preset": self.cb_screen.currentText(),
-            "ram_gb": self.sp_ram.value(),
-            "cpu_cores": self.sp_cpu.value(),
+            "ram_gb": self.cb_ram.currentData(),
+            "cpu_cores": self.cb_cpu.currentData(),
             "vsync": hz_val,
             "gpu_mode": self.cb_gpu.currentData(),
-            "storage_gb": self.sp_storage.value(),
+            "storage_gb": self.cb_storage.currentData(),
             "camera_back": self.cb_cam_back.currentData(),
             "camera_front": self.cb_cam_front.currentData(),
             "fast_boot": self.chk_fastboot.isChecked(),
