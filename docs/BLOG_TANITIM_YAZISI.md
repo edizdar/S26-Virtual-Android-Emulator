@@ -37,7 +37,7 @@ S26 Virtual Android, arka planda resmi Android sanallaştırma motorunu (AEHD + 
 Projeyi herkesin 2 dakikada kurabilmesi için tamamen taşınabilir ve otomatik kurulumlu hale getirdim:
 
 1. GitHub deposunu indirin:  
-   👉 **[https://github.com/edizdar/S26-Virtual-Android](https://github.com/edizdar/S26-Virtual-Android)**
+   👉 **[https://github.com/edizdar/S26-Virtual-Android-Emulator](https://github.com/edizdar/S26-Virtual-Android-Emulator)**
 2. Klasör içindeki **`kurulum.bat`** dosyasına çift tıklayın. (Gerekli Python kütüphanelerini, `scrcpy` görüntü aktarım aracını ve `Samsung_Galaxy_S26` profilini otomatik hazırlayıp uygulamayı başlatır.)
 3. Sonraki tüm kullanımlarda **`Samsung-Galaxy-S26.vbs`** dosyasına çift tıklayarak doğrudan açabilirsiniz.
 
@@ -47,5 +47,5 @@ Uygulama **Python (PySide6 / Qt 6)** ile geliştirildi ve **MIT Lisansı** ile t
 
 Projeyi beğendiyseniz GitHub üzerinden yıldız (⭐) bırakmayı ve görüşlerinizi yorumlarda paylaşmayı unutmayın!
 
-- **GitHub Deposu:** [https://github.com/edizdar/S26-Virtual-Android](https://github.com/edizdar/S26-Virtual-Android)
+- **GitHub Deposu:** [https://github.com/edizdar/S26-Virtual-Android-Emulator](https://github.com/edizdar/S26-Virtual-Android-Emulator)
 - **Geliştirici:** Erol Dizdar — [https://www.eroldizdar.tr](https://www.eroldizdar.tr)

@@ -68,8 +68,8 @@
 ## Hızlı Kurulum (2 Adım)
 1. Depoyu indirin veya klonlayın:
    ```bash
-   git clone https://github.com/edizdar/S26-Virtual-Android.git
-   cd S26-Virtual-Android
+   git clone https://github.com/edizdar/S26-Virtual-Android-Emulator.git
+   cd S26-Virtual-Android-Emulator
    ```
 2. **`kurulum.bat`** dosyasına çift tıklayın.
    - Otomatik olarak `.venv` sanal ortamını oluşturur, `PySide6` paketini kurar, en güncel taşınabilir `scrcpy` sürümünü indirir, `Samsung_Galaxy_S26` profilini hazırlar ve kurulum bitince uygulamayı otomatik başlatır.

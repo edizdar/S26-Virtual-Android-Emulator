@@ -1,7 +1,7 @@
 # S26 Virtual Android — Detaylı Teknik ve Kullanım Dokümantasyonu
 
 **Geliştirici:** Erol Dizdar — [https://www.eroldizdar.tr](https://www.eroldizdar.tr)  
-**GitHub Deposu:** [https://github.com/edizdar/S26-Virtual-Android](https://github.com/edizdar/S26-Virtual-Android)
+**GitHub Deposu:** [https://github.com/edizdar/S26-Virtual-Android-Emulator](https://github.com/edizdar/S26-Virtual-Android-Emulator)
 
 ---
 
