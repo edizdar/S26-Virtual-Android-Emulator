@@ -410,7 +410,7 @@ class SamsungS26Window(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_tools_tab(), "Araçlar")
         self.tabs.addTab(self._build_hardware_tab(), "Donanım")
-        self.tabs.addTab(self._build_location_network_tab(), "Konum & Ağ")
+        self.tabs.addTab(self._build_location_network_tab(), "Konum && Ağ")
         self.tabs.addTab(self._build_battery_tab(), "Batarya")
         right_col.addWidget(self.tabs, 1)
 

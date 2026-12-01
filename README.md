@@ -11,6 +11,14 @@
 
 ---
 
+## Ekran Görüntüleri
+
+| Ana Arayüz ve Araçlar | Türkçe Donanım Ayarları |
+| :---: | :---: |
+| ![S26 Virtual Android Ana Ekran](docs/assets/screenshot-main.png) | ![S26 Virtual Android Donanım Ayarları](docs/assets/screenshot-donanim.png) |
+
+---
+
 ## Neden S26 Virtual Android?
 - **Reklamsız ve Temiz:** BlueStacks / LDPlayer gibi ağır, reklamlı ve arka planda servis bırakan emülatörlerin aksine pencereyi kapattığınızda RAM ve CPU kullanımı **%0'a düşer**.
 - **Google'ın İngilizce Emülatör Çerçevesi Yok:** Resmi Android Emulator arka planda tamamen gizli (`-no-window`) çalışır; siz yalnızca **Samsung Galaxy S26** çerçevesi ve **%100 Türkçe** kontrol panelini görürsünüz.
