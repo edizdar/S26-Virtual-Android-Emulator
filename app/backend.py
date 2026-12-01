@@ -307,10 +307,41 @@ class EmulatorBackend:
             )
             if proc.returncode == 0 and proc.stdout:
                 out_path.write_bytes(proc.stdout)
-                return True, str(out_path)
-            return False, "Ekran görüntüsü alınamadı."
+                return True, f"PC'ye kaydedildi: {out_path}"
+            return False, "PC'ye ekran görüntüsü alınamadı."
         except Exception as exc:
             return False, str(exc)
+
+    def take_screenshot_phone(self) -> Tuple[bool, str]:
+        serial = self.get_running_serial()
+        if not serial:
+            return False, "Cihaz bağlı değil."
+        fname = f"Samsung_S26_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+        remote_dir = "/sdcard/Pictures/Screenshots"
+        remote_path = f"{remote_dir}/{fname}"
+        _run_hidden([str(ADB_EXE), "-s", serial, "shell", "mkdir", "-p", remote_dir], timeout=6)
+        code, out = _run_hidden(
+            [str(ADB_EXE), "-s", serial, "shell", "screencap", "-p", remote_path],
+            timeout=10,
+        )
+        if code == 0:
+            _run_hidden(
+                [
+                    str(ADB_EXE),
+                    "-s",
+                    serial,
+                    "shell",
+                    "am",
+                    "broadcast",
+                    "-a",
+                    "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+                    "-d",
+                    f"file://{remote_path}",
+                ],
+                timeout=6,
+            )
+            return True, f"Telefon Galerisine kaydedildi: {fname}"
+        return False, out or "Telefona ekran görüntüsü alınamadı."
 
     def install_apk(self, apk_path: str) -> Tuple[bool, str]:
         serial = self.get_running_serial()

@@ -410,10 +410,10 @@ class SamsungS26Window(QMainWindow):
             ("🔊 Ses Aç", lambda: self.backend.send_key(24)),
             ("🔉 Ses Kıs", lambda: self.backend.send_key(25)),
             ("🔄 Döndür", self._on_rotate),
-            ("📸 Ekran Görüntüsü", self._on_screenshot),
+            ("💻 PC'ye SS", self._on_screenshot),
+            ("📱 Telefona SS", self._on_screenshot_phone),
             ("◀ Geri", lambda: self.backend.send_key(4)),
             ("● Ana Ekran", lambda: self.backend.send_key(3)),
-            ("▢ Son Uygulamalar", lambda: self.backend.send_key(187)),
         ]
         for idx, (text, handler) in enumerate(quick_buttons):
             b = QPushButton(text)
@@ -464,8 +464,16 @@ class SamsungS26Window(QMainWindow):
         btn_file = QPushButton("📁  Bilgisayardan Telefona Dosya Gönder")
         btn_file.clicked.connect(self._on_push_file)
 
-        btn_shots = QPushButton("🖼  Ekran Görüntüleri Klasörünü Aç")
+        btn_shots = QPushButton("🖼  PC Ekran Görüntüleri Klasörünü Aç")
         btn_shots.clicked.connect(self._on_open_screenshots)
+
+        ss_row = QHBoxLayout()
+        btn_ss_pc = QPushButton("💻  PC'ye Ekran Görüntüsü")
+        btn_ss_pc.clicked.connect(self._on_screenshot)
+        btn_ss_phone = QPushButton("📱  Telefona Ekran Görüntüsü")
+        btn_ss_phone.clicked.connect(self._on_screenshot_phone)
+        ss_row.addWidget(btn_ss_pc)
+        ss_row.addWidget(btn_ss_phone)
 
         btn_lang = QPushButton("🌐  Telefon Dil Ayarlarını Aç (Türkçe)")
         btn_lang.clicked.connect(self._on_open_lang)
@@ -476,7 +484,10 @@ class SamsungS26Window(QMainWindow):
         btn_cold = QPushButton("♻  Temiz Yeniden Başlat (Cold Boot)")
         btn_cold.clicked.connect(lambda: self.start_phone(cold_boot=True))
 
-        for b in (btn_apk, btn_file, btn_shots, btn_lang, btn_reattach, btn_cold):
+        lay.addWidget(btn_apk)
+        lay.addWidget(btn_file)
+        lay.addLayout(ss_row)
+        for b in (btn_shots, btn_lang, btn_reattach, btn_cold):
             lay.addWidget(b)
 
         tip = QLabel(
@@ -794,8 +805,12 @@ class SamsungS26Window(QMainWindow):
             self._set_feedback("Ekran döndürüldü: " + ("Yatay" if landscape else "Dikey"))
 
     def _on_screenshot(self):
-        self._set_feedback("Ekran görüntüsü alınıyor...")
+        self._set_feedback("Bilgisayara ekran görüntüsü alınıyor...")
         self._run_async(self.backend.take_screenshot)
+
+    def _on_screenshot_phone(self):
+        self._set_feedback("Telefon galerisine ekran görüntüsü alınıyor...")
+        self._run_async(self.backend.take_screenshot_phone)
 
     def _on_install_apk(self):
         path, _ = QFileDialog.getOpenFileName(
