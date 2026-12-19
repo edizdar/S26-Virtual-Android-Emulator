@@ -1,7 +1,11 @@
+import csv
+import io
 import os
 import re
 import shutil
 import subprocess
+import tempfile
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -73,9 +77,25 @@ def _run_hidden(cmd, timeout=20) -> Tuple[int, str]:
         return -1, str(exc)
 
 
+def _safe_int(val: str, default: int) -> int:
+    try:
+        return int(val.strip())
+    except (ValueError, AttributeError):
+        return default
+
+
+def _sanitize_phone(phone_number: str) -> str:
+    cleaned = re.sub(r"[^0-9+]", "", phone_number or "")
+    if re.fullmatch(r"\+?\d+", cleaned):
+        return cleaned
+    return "05551234567"
+
+
 class EmulatorBackend:
     def __init__(self):
         self.emulator_proc: Optional[subprocess.Popen] = None
+        self._proc_lock = threading.Lock()
+        self._cached_serial: Optional[str] = None
         SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 
     # ---- Config INI ----
@@ -93,50 +113,68 @@ class EmulatorBackend:
         if not CONFIG_INI.exists():
             return False
         lines = CONFIG_INI.read_text(encoding="utf-8", errors="replace").splitlines()
-        remaining = dict(updates)
+        updated_keys = set(updates.keys())
+        written = set()
         new_lines = []
         for line in lines:
             if "=" in line and not line.strip().startswith("#"):
                 k = line.split("=", 1)[0].strip()
-                if k in remaining:
-                    new_lines.append(f"{k}={remaining.pop(k)}")
+                if k in updated_keys:
+                    if k not in written:
+                        new_lines.append(f"{k}={updates[k]}")
+                        written.add(k)
+                    # Drop duplicate occurrences of updated keys
                     continue
             new_lines.append(line)
-        for k, v in remaining.items():
-            new_lines.append(f"{k}={v}")
-        CONFIG_INI.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
-        return True
+        for k, v in updates.items():
+            if k not in written:
+                new_lines.append(f"{k}={v}")
+
+        # Atomic write via temp file + os.replace
+        fd, tmp_path = tempfile.mkstemp(dir=str(AVD_DIR), prefix="config_", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("\n".join(new_lines) + "\n")
+            os.replace(tmp_path, CONFIG_INI)
+            return True
+        except Exception:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            return False
 
     def get_hardware_settings(self) -> Dict[str, object]:
         cfg = self.read_config()
-        ram_raw = cfg.get("hw.ramSize", "6144M").upper()
-        if ram_raw.endswith("G"):
-            ram_gb = int(float(ram_raw[:-1]))
-        elif ram_raw.endswith("M"):
-            ram_gb = max(2, round(int(ram_raw[:-1]) / 1024))
-        else:
-            ram_gb = 6
+        ram_raw = cfg.get("hw.ramSize", "6144M").strip().upper()
+        ram_gb = 6
+        m_ram = re.match(r"^(\d+(?:\.\d+)?)\s*([GM])?", ram_raw)
+        if m_ram:
+            num = float(m_ram.group(1))
+            unit = m_ram.group(2) or "M"
+            ram_gb = max(2, round(num if unit == "G" else num / 1024))
 
-        width = int(cfg.get("hw.lcd.width", "1080"))
-        height = int(cfg.get("hw.lcd.height", "2340"))
+        width = _safe_int(cfg.get("hw.lcd.width", "1080"), 1080)
+        height = _safe_int(cfg.get("hw.lcd.height", "2340"), 2340)
         preset_name = "Samsung Galaxy S26 (FHD+ 1080x2340)"
         for name, (w, h, _) in SCREEN_PRESETS.items():
             if w == width and h == height:
                 preset_name = name
                 break
 
-        storage_raw = cfg.get("disk.dataPartition.size", "16G").upper()
+        storage_raw = cfg.get("disk.dataPartition.size", "16G").strip().upper()
         storage_gb = 16
-        m = re.match(r"(\d+)", storage_raw)
-        if m:
-            val = int(m.group(1))
-            storage_gb = val // 1024 if storage_raw.endswith("M") else val
+        m_st = re.match(r"^(\d+)\s*([GM])?", storage_raw)
+        if m_st:
+            val = int(m_st.group(1))
+            unit = m_st.group(2) or "G"
+            storage_gb = max(8, val // 1024 if unit == "M" else val)
 
         return {
             "ram_gb": ram_gb,
-            "cpu_cores": int(cfg.get("hw.cpu.ncore", "6")),
+            "cpu_cores": _safe_int(cfg.get("hw.cpu.ncore", "6"), 6),
             "screen_preset": preset_name,
-            "vsync": int(cfg.get("hw.lcd.vsync", "120")),
+            "vsync": _safe_int(cfg.get("hw.lcd.vsync", "120"), 120),
             "gpu_mode": cfg.get("hw.gpu.mode", "auto"),
             "storage_gb": storage_gb,
             "camera_back": cfg.get("hw.camera.back", "virtualscene"),
@@ -170,12 +208,30 @@ class EmulatorBackend:
     def get_running_serial(self) -> Optional[str]:
         code, out = _run_hidden([str(ADB_EXE), "devices"], timeout=8)
         if code != 0:
+            self._cached_serial = None
             return None
+        candidates = []
         for line in out.splitlines():
             m = re.match(r"^(emulator-\d+)\s+device\b", line.strip())
             if m:
-                return m.group(1)
+                candidates.append(m.group(1))
+        if not candidates:
+            self._cached_serial = None
+            return None
+        if len(candidates) == 1:
+            self._cached_serial = candidates[0]
+            return candidates[0]
+        # Multiple emulators running: match our specific AVD name
+        for serial in candidates:
+            c2, avd_out = _run_hidden([str(ADB_EXE), "-s", serial, "emu", "avd", "name"], timeout=4)
+            if c2 == 0 and AVD_NAME in avd_out.splitlines():
+                self._cached_serial = serial
+                return serial
+        self._cached_serial = None
         return None
+
+    def _active_serial(self) -> Optional[str]:
+        return self._cached_serial or self.get_running_serial()
 
     def is_boot_completed(self, serial: str) -> bool:
         code, out = _run_hidden(
@@ -197,10 +253,7 @@ class EmulatorBackend:
 
         cfg = self.read_config()
         gpu_mode = cfg.get("hw.gpu.mode", "auto")
-        if gpu_mode == "auto":
-            gpu_arg = "host"
-        else:
-            gpu_arg = gpu_mode
+        gpu_arg = "host" if gpu_mode == "auto" else gpu_mode
 
         args = [
             str(EMULATOR_EXE),
@@ -219,13 +272,14 @@ class EmulatorBackend:
         env["ANDROID_SDK_ROOT"] = str(SDK_ROOT)
 
         try:
-            self.emulator_proc = subprocess.Popen(
-                args,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=CREATE_NO_WINDOW,
-                env=env,
-            )
+            with self._proc_lock:
+                self.emulator_proc = subprocess.Popen(
+                    args,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=CREATE_NO_WINDOW,
+                    env=env,
+                )
             return True, "Samsung Galaxy S26 arka planda başlatıldı."
         except Exception as exc:
             return False, f"Başlatma hatası: {exc}"
@@ -234,45 +288,69 @@ class EmulatorBackend:
         serial = self.get_running_serial()
         if serial:
             _run_hidden([str(ADB_EXE), "-s", serial, "emu", "kill"], timeout=10)
-        if self.emulator_proc and self.emulator_proc.poll() is None:
+        self._cached_serial = None
+
+        with self._proc_lock:
+            proc = self.emulator_proc
+            self.emulator_proc = None
+
+        if proc and proc.poll() is None:
             try:
-                self.emulator_proc.wait(timeout=8)
+                proc.wait(timeout=8)
             except subprocess.TimeoutExpired:
-                self.emulator_proc.terminate()
-        self.emulator_proc = None
+                # Kill entire process tree (emulator wrapper + qemu-system-x86_64)
+                _run_hidden(["taskkill", "/T", "/F", "/PID", str(proc.pid)], timeout=8)
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    pass
         return True, "Sanal telefon kapatıldı."
 
     def get_ram_usage_mb(self) -> int:
+        # Lightweight tasklist check (avoids spawning PowerShell every 4 seconds)
         code, out = _run_hidden(
-            [
-                "powershell",
-                "-NoProfile",
-                "-Command",
-                "(Get-Process -Name '*qemu*' -ErrorAction SilentlyContinue | Measure-Object -Property WorkingSet64 -Sum).Sum / 1MB",
-            ],
-            timeout=5,
+            ["tasklist", "/FI", "IMAGENAME eq qemu-system-x86_64*", "/FO", "CSV", "/NH"],
+            timeout=4,
         )
-        if code == 0 and out:
-            try:
-                return int(round(float(out.replace(",", "."))))
-            except ValueError:
-                return 0
-        return 0
+        if code != 0 or not out:
+            return 0
+        total_kb = 0
+        for row in csv.reader(io.StringIO(out)):
+            if len(row) >= 5 and "qemu" in row[0].lower():
+                digits = re.sub(r"[^\d]", "", row[4])
+                if digits:
+                    total_kb += int(digits)
+        return round(total_kb / 1024) if total_kb > 0 else 0
 
     # ---- Live Controls ----
-    def send_key(self, keycode: int) -> bool:
-        serial = self.get_running_serial()
+    def send_key(self, keycode: int) -> Tuple[bool, str]:
+        serial = self._active_serial()
         if not serial:
-            return False
+            return False, "Cihaz bağlı değil."
         code, _ = _run_hidden(
             [str(ADB_EXE), "-s", serial, "shell", "input", "keyevent", str(keycode)],
+            timeout=5,
+        )
+        return (code == 0, "" if code == 0 else "Tuş gönderilemedi.")
+
+    def set_portrait(self) -> bool:
+        """Force portrait so the device matches the app's portrait frame on startup."""
+        serial = self._active_serial()
+        if not serial:
+            return False
+        _run_hidden(
+            [str(ADB_EXE), "-s", serial, "shell", "settings", "put", "system", "accelerometer_rotation", "0"],
+            timeout=5,
+        )
+        code, _ = _run_hidden(
+            [str(ADB_EXE), "-s", serial, "shell", "settings", "put", "system", "user_rotation", "0"],
             timeout=5,
         )
         return code == 0
 
     def toggle_rotation(self) -> Tuple[bool, bool]:
         """Toggle between portrait (0) and landscape (1). Returns (ok, is_landscape)."""
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, False
         _run_hidden(
@@ -291,7 +369,7 @@ class EmulatorBackend:
         return code == 0, new_rot == "1"
 
     def take_screenshot(self) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
         SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -313,7 +391,7 @@ class EmulatorBackend:
             return False, str(exc)
 
     def take_screenshot_phone(self) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
         fname = f"Samsung_S26_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
@@ -344,7 +422,7 @@ class EmulatorBackend:
         return False, out or "Telefona ekran görüntüsü alınamadı."
 
     def install_apk(self, apk_path: str) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
         code, out = _run_hidden(
@@ -355,7 +433,7 @@ class EmulatorBackend:
         return False, out or "APK kurulumu başarısız."
 
     def push_file(self, local_path: str) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
         name = Path(local_path).name
@@ -369,10 +447,9 @@ class EmulatorBackend:
 
     # ---- Emulator Console Settings (GPS, Battery, Network, GSM) ----
     def set_gps(self, lat: float, lon: float) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
-        # adb emu geo fix <longitude> <latitude>
         code, out = _run_hidden(
             [str(ADB_EXE), "-s", serial, "emu", "geo", "fix", f"{lon:.6f}", f"{lat:.6f}"],
             timeout=8,
@@ -382,7 +459,7 @@ class EmulatorBackend:
         return False, out
 
     def set_battery(self, level: int, charging: bool) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
         c1, _ = _run_hidden(
@@ -399,7 +476,7 @@ class EmulatorBackend:
         return False, "Batarya ayarı uygulanamadı."
 
     def set_network_speed(self, speed_key: str) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
         code, out = _run_hidden(
@@ -411,42 +488,43 @@ class EmulatorBackend:
         return False, out
 
     def simulate_call(self, phone_number: str) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
-        num = re.sub(r"[^0-9+]", "", phone_number) or "05551234567"
+        num = _sanitize_phone(phone_number)
         code, out = _run_hidden(
             [str(ADB_EXE), "-s", serial, "emu", "gsm", "call", num], timeout=6
         )
         return (code == 0, f"{num} arıyor..." if code == 0 else out)
 
     def end_call(self, phone_number: str) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
-        num = re.sub(r"[^0-9+]", "", phone_number) or "05551234567"
+        num = _sanitize_phone(phone_number)
         code, out = _run_hidden(
             [str(ADB_EXE), "-s", serial, "emu", "gsm", "cancel", num], timeout=6
         )
         return (code == 0, "Arama sonlandırıldı." if code == 0 else out)
 
     def simulate_sms(self, phone_number: str, message: str) -> Tuple[bool, str]:
-        serial = self.get_running_serial()
+        serial = self._active_serial()
         if not serial:
             return False, "Cihaz bağlı değil."
-        num = re.sub(r"[^0-9+]", "", phone_number) or "05551234567"
-        msg = message.strip() or "Merhaba, bu bir test SMS mesajidir."
+        num = _sanitize_phone(phone_number)
+        # Strip CR/LF to prevent emulator telnet console command injection
+        msg = re.sub(r"[\r\n]+", " ", message or "").strip() or "Merhaba, bu bir test SMS mesajidir."
         code, out = _run_hidden(
             [str(ADB_EXE), "-s", serial, "emu", "sms", "send", num, msg], timeout=6
         )
         return (code == 0, f"{num} numarasından SMS gönderildi." if code == 0 else out)
 
-    def open_android_language_settings(self) -> bool:
-        serial = self.get_running_serial()
+    def open_android_language_settings(self) -> Tuple[bool, str]:
+        serial = self._active_serial()
         if not serial:
-            return False
+            return False, "Önce telefonu başlatın."
         code, _ = _run_hidden(
             [str(ADB_EXE), "-s", serial, "shell", "am", "start", "-a", "android.settings.LOCALE_SETTINGS"],
             timeout=6,
         )
-        return code == 0
+        return (code == 0, "Telefon dil ayarları açıldı." if code == 0 else "Dil ayarları açılamadı.")

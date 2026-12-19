@@ -8,6 +8,7 @@ venv/
 # Downloaded portable tools & user outputs
 tools/
 screenshots/
+logs/
 *.log
 *.tmp
 

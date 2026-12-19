@@ -221,26 +221,40 @@ class BootWorker(QThread):
         self.cold_boot = cold_boot
 
     def run(self):
+        if self.isInterruptionRequested():
+            return
         self.progress.emit("Samsung Galaxy S26 başlatılıyor...")
         ok, msg = self.backend.start_emulator(cold_boot=self.cold_boot)
         if not ok:
-            self.failed.emit(msg)
+            if not self.isInterruptionRequested():
+                self.failed.emit(msg)
             return
 
         start = time.time()
         while time.time() - start < 110:
+            if self.isInterruptionRequested():
+                return
             serial = self.backend.get_running_serial()
             if serial:
+                if self.isInterruptionRequested():
+                    return
                 self.progress.emit("Android sistemi yükleniyor...")
                 if self.backend.is_boot_completed(serial):
-                    self.ready.emit(serial)
+                    self.backend.set_portrait()
+                    if not self.isInterruptionRequested():
+                        self.ready.emit(serial)
                     return
-            time.sleep(1.5)
-        self.failed.emit("Açılış zaman aşımına uğradı. Tekrar deneyin.")
+            for _ in range(5):
+                if self.isInterruptionRequested():
+                    return
+                time.sleep(0.3)
+        if not self.isInterruptionRequested():
+            self.failed.emit("Açılış zaman aşımına uğradı. Tekrar deneyin.")
 
 
 class ActionWorker(QThread):
     finished_msg = Signal(bool, str)
+    finished_value = Signal(object)
 
     def __init__(self, fn, *args):
         super().__init__()
@@ -250,10 +264,11 @@ class ActionWorker(QThread):
     def run(self):
         try:
             res = self.fn(*self.args)
-            if isinstance(res, tuple) and len(res) == 2:
+            self.finished_value.emit(res)
+            if isinstance(res, tuple) and len(res) == 2 and isinstance(res[1], str):
                 self.finished_msg.emit(bool(res[0]), str(res[1]))
             else:
-                self.finished_msg.emit(True, "İşlem tamamlandı.")
+                self.finished_msg.emit(True, "")
         except Exception as exc:
             self.finished_msg.emit(False, str(exc))
 
@@ -268,9 +283,10 @@ class SamsungS26Window(QMainWindow):
         win_h = max(620, min(740, avail.height() - 48))
         win_w = max(820, min(920, avail.width() - 80))
         self.portrait_h = max(560, min(680, win_h - 40))
-        self.portrait_w = int(round((self.portrait_h - 38) * (1080 / 2340))) + 22
+        # Bezel vertical chrome: 12+12 margins + 14 camera + 6+6 spacing + 38 nav bar = 88px
+        self.portrait_w = int(round((self.portrait_h - 88) * (1080 / 2340))) + 22
         self.landscape_w = min(560, int(round(win_w * 0.56)))
-        self.landscape_h = int(round((self.landscape_w - 22) * (1080 / 2340))) + 38
+        self.landscape_h = int(round((self.landscape_w - 22) * (1080 / 2340))) + 88
 
         self.resize(win_w, win_h)
         self.setMinimumSize(780, 600)
@@ -283,6 +299,8 @@ class SamsungS26Window(QMainWindow):
         self.current_serial = None
         self.is_landscape = False
         self._workers = []
+        self._boot_worker = None
+        self._ram_busy = False
 
         self._build_ui()
         self._load_hardware_into_ui()
@@ -346,7 +364,7 @@ class SamsungS26Window(QMainWindow):
             nb.setObjectName("PhoneNavBtn")
             nb.setToolTip(tip)
             nb.setCursor(Qt.PointingHandCursor)
-            nb.clicked.connect(lambda _=False, kc=keycode: self.backend.send_key(kc))
+            nb.clicked.connect(lambda _=False, kc=keycode: self._send_key_async(kc))
             nav_layout.addWidget(nb)
 
         bezel_layout.addWidget(nav_bar)
@@ -406,14 +424,14 @@ class SamsungS26Window(QMainWindow):
         qc_layout.setSpacing(8)
 
         quick_buttons = [
-            ("⏻ Güç / Kilit", lambda: self.backend.send_key(26)),
-            ("🔊 Ses Aç", lambda: self.backend.send_key(24)),
-            ("🔉 Ses Kıs", lambda: self.backend.send_key(25)),
+            ("⏻ Güç / Kilit", lambda: self._send_key_async(26)),
+            ("🔊 Ses Aç", lambda: self._send_key_async(24)),
+            ("🔉 Ses Kıs", lambda: self._send_key_async(25)),
             ("🔄 Döndür", self._on_rotate),
             ("💻 PC'ye SS", self._on_screenshot),
             ("📱 Telefona SS", self._on_screenshot_phone),
-            ("◀ Geri", lambda: self.backend.send_key(4)),
-            ("● Ana Ekran", lambda: self.backend.send_key(3)),
+            ("◀ Geri", lambda: self._send_key_async(4)),
+            ("● Ana Ekran", lambda: self._send_key_async(3)),
         ]
         for idx, (text, handler) in enumerate(quick_buttons):
             b = QPushButton(text)
@@ -734,19 +752,39 @@ class SamsungS26Window(QMainWindow):
 
         self.chk_fastboot.setChecked(bool(hw["fast_boot"]))
 
-    def _run_async(self, fn, *args):
+    def _run_async(self, fn, *args, on_value=None, show_feedback=True):
         worker = ActionWorker(fn, *args)
-        worker.finished_msg.connect(lambda ok, msg: self._set_feedback(msg, ok))
-        worker.finished.connect(lambda: self._cleanup_worker(worker))
+        if show_feedback:
+            worker.finished_msg.connect(
+                lambda ok, msg: self._set_feedback(msg, ok) if msg else None
+            )
+        if on_value is not None:
+            worker.finished_value.connect(on_value)
+        worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
         self._workers.append(worker)
         worker.start()
+        return worker
 
     def _cleanup_worker(self, w):
         if w in self._workers:
             self._workers.remove(w)
+        if w is self._boot_worker:
+            self._boot_worker = None
+        w.deleteLater()
+
+    def _cancel_boot_worker(self):
+        bw = self._boot_worker
+        if bw is not None and bw.isRunning():
+            bw.requestInterruption()
+            bw.wait(3000)
+        self._boot_worker = None
+
+    def _send_key_async(self, keycode: int):
+        self._run_async(self.backend.send_key, keycode, show_feedback=False)
 
     # ---- Phone Lifecycle ----
     def start_phone(self, cold_boot: bool = False):
+        self._cancel_boot_worker()
         self.screen.detach()
         self._set_badge("Başlatılıyor", "#8A6216", "#FFE2A8")
         self.screen.set_status_text("Samsung Galaxy S26\nBaşlatılıyor...")
@@ -756,12 +794,15 @@ class SamsungS26Window(QMainWindow):
         worker.progress.connect(lambda txt: self.screen.set_status_text(txt))
         worker.ready.connect(self._on_boot_ready)
         worker.failed.connect(self._on_boot_failed)
-        worker.finished.connect(lambda: self._cleanup_worker(worker))
+        worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
+        self._boot_worker = worker
         self._workers.append(worker)
         worker.start()
 
     def _on_boot_ready(self, serial: str):
         self.current_serial = serial
+        self.is_landscape = False
+        self.phone_bezel.setFixedSize(self.portrait_w, self.portrait_h)
         self._set_feedback("Android açıldı, ekran bağlanıyor...")
         self.screen.attach(serial)
 
@@ -775,34 +816,53 @@ class SamsungS26Window(QMainWindow):
         self._set_feedback("Samsung Galaxy S26 hazır ve bağlı.")
 
     def _on_screen_disconnected(self, reason: str):
-        if self.backend.get_running_serial() is None:
-            self._set_badge("Kapalı", "#2D3442", "#B0B9C9")
         self._set_feedback(f"Ekran bağlantısı: {reason}", ok=False)
+        self._run_async(
+            self.backend.get_running_serial,
+            on_value=lambda serial: self._set_badge("Kapalı", "#2D3442", "#B0B9C9")
+            if serial is None
+            else None,
+            show_feedback=False,
+        )
 
     def stop_phone(self):
+        self._cancel_boot_worker()
         self.screen.detach()
+        self.current_serial = None
         self.screen.set_status_text("Samsung Galaxy S26\nKapalı")
         self._set_badge("Kapalı", "#2D3442", "#B0B9C9")
         self._set_feedback("Telefon kapatılıyor...")
         self._run_async(self.backend.stop_emulator)
 
     def _refresh_ram(self):
-        mb = self.backend.get_ram_usage_mb()
-        if mb > 0:
-            self.lbl_ram.setText(f"Anlık RAM Kullanımı: {mb / 1024:.2f} GB ({mb} MB)")
-        else:
-            self.lbl_ram.setText("Anlık RAM Kullanımı: 0 MB (Kapalı)")
+        if self._ram_busy:
+            return
+        self._ram_busy = True
+
+        def _on_ram(mb):
+            self._ram_busy = False
+            if isinstance(mb, int) and mb > 0:
+                self.lbl_ram.setText(f"Anlık RAM Kullanımı: {mb / 1024:.2f} GB ({mb} MB)")
+            else:
+                self.lbl_ram.setText("Anlık RAM Kullanımı: 0 MB (Kapalı)")
+
+        self._run_async(self.backend.get_ram_usage_mb, on_value=_on_ram, show_feedback=False)
 
     # ---- Button Actions ----
     def _on_rotate(self):
-        ok, landscape = self.backend.toggle_rotation()
-        if ok:
-            self.is_landscape = landscape
-            if landscape:
-                self.phone_bezel.setFixedSize(self.landscape_w, self.landscape_h)
-            else:
-                self.phone_bezel.setFixedSize(self.portrait_w, self.portrait_h)
-            self._set_feedback("Ekran döndürüldü: " + ("Yatay" if landscape else "Dikey"))
+        def _after_rotate(res):
+            if not (isinstance(res, tuple) and len(res) == 2):
+                return
+            ok, landscape = res
+            if ok:
+                self.is_landscape = landscape
+                if landscape:
+                    self.phone_bezel.setFixedSize(self.landscape_w, self.landscape_h)
+                else:
+                    self.phone_bezel.setFixedSize(self.portrait_w, self.portrait_h)
+                self._set_feedback("Ekran döndürüldü: " + ("Yatay" if landscape else "Dikey"))
+
+        self._run_async(self.backend.toggle_rotation, on_value=_after_rotate, show_feedback=False)
 
     def _on_screenshot(self):
         self._set_feedback("Bilgisayara ekran görüntüsü alınıyor...")
@@ -831,17 +891,17 @@ class SamsungS26Window(QMainWindow):
         os.startfile(str(SCREENSHOTS_DIR))
 
     def _on_open_lang(self):
-        ok = self.backend.open_android_language_settings()
-        self._set_feedback(
-            "Telefon dil ayarları açıldı." if ok else "Önce telefonu başlatın.", ok
-        )
+        self._run_async(self.backend.open_android_language_settings)
 
     def _on_reattach_screen(self):
-        serial = self.backend.get_running_serial()
-        if serial:
-            self.screen.attach(serial)
-        else:
-            self._set_feedback("Bağlı çalışan cihaz bulunamadı.", ok=False)
+        def _after_check(serial):
+            if serial:
+                self.current_serial = serial
+                self.screen.attach(serial)
+            else:
+                self._set_feedback("Bağlı çalışan cihaz bulunamadı.", ok=False)
+
+        self._run_async(self.backend.get_running_serial, on_value=_after_check, show_feedback=False)
 
     def _on_save_hardware(self):
         hz_val = int(self.cb_hz.currentText().split()[0])
@@ -856,11 +916,25 @@ class SamsungS26Window(QMainWindow):
             "camera_front": self.cb_cam_front.currentData(),
             "fast_boot": self.chk_fastboot.isChecked(),
         }
-        if self.backend.save_hardware_settings(settings):
-            self._set_feedback("Donanım ayarları kaydedildi, telefon yeniden başlatılıyor...")
-            self.start_phone(cold_boot=True)
-        else:
-            self._set_feedback("Ayarlar kaydedilemedi!", ok=False)
+        self._cancel_boot_worker()
+        self.screen.detach()
+        self._set_badge("Yeniden Başlatılıyor", "#8A6216", "#FFE2A8")
+        self._set_feedback("Telefon kapatılıp donanım ayarları kaydediliyor...")
+
+        def _stop_and_save():
+            # Stop emulator before writing config.ini so shutdown cannot overwrite it
+            self.backend.stop_emulator()
+            return self.backend.save_hardware_settings(settings)
+
+        def _after_save(saved):
+            if saved:
+                self._set_feedback("Donanım ayarları kaydedildi, telefon yeniden başlatılıyor...")
+                self.start_phone(cold_boot=True)
+            else:
+                self._set_badge("Hata", "#7A232B", "#FFD0D4")
+                self._set_feedback("Ayarlar kaydedilemedi!", ok=False)
+
+        self._run_async(_stop_and_save, on_value=_after_save, show_feedback=False)
 
     def _on_city_changed(self, city_name: str):
         if city_name in CITY_PRESETS:
@@ -876,6 +950,11 @@ class SamsungS26Window(QMainWindow):
 
     def closeEvent(self, event):
         self.ram_timer.stop()
+        self._cancel_boot_worker()
+        for w in list(self._workers):
+            if w.isRunning():
+                w.requestInterruption()
+                w.wait(2000)
         self.screen.detach()
         self.backend.stop_emulator()
         event.accept()
