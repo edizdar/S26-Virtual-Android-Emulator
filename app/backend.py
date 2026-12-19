@@ -334,10 +334,12 @@ class EmulatorBackend:
         return (code == 0, "" if code == 0 else "Tuş gönderilemedi.")
 
     def set_portrait(self) -> bool:
-        """Force portrait so the device matches the app's portrait frame on startup."""
+        """Reset display overrides and force portrait so the device matches the app frame."""
         serial = self._active_serial()
         if not serial:
             return False
+        _run_hidden([str(ADB_EXE), "-s", serial, "shell", "wm", "size", "reset"], timeout=5)
+        _run_hidden([str(ADB_EXE), "-s", serial, "shell", "wm", "density", "reset"], timeout=5)
         _run_hidden(
             [str(ADB_EXE), "-s", serial, "shell", "settings", "put", "system", "accelerometer_rotation", "0"],
             timeout=5,
