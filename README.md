@@ -1,101 +1,97 @@
-# S26 Virtual Android — Türkçe Samsung Galaxy S26 Sanal Telefon
+# S26 Virtual Android Emulator
 
-[![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-2B6EF2.svg)](LICENSE)
-[![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11%2064--bit-0078D6.svg)](#gereksinimler)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](#gereksinimler)
-[![Arayüz: PySide6](https://img.shields.io/badge/Aray%C3%BCz-PySide6%20(Qt%206)-41CD52.svg)](#mimari)
+[![Sürüm: v1.1.0](https://img.shields.io/badge/Version-v1.1.0-2B6EF2.svg)](https://github.com/edizdar/S26-Virtual-Android-Emulator/releases/tag/v1.1.0)
+[![Lisans: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11%2064--bit-0078D6.svg)](#türkçe)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](#türkçe)
+[![UI: PySide6](https://img.shields.io/badge/UI-PySide6%20(Qt%206)-41CD52.svg)](#türkçe)
 
-**S26 Virtual Android**, Windows bilgisayarınızda **%100 Türkçe** arayüzle, reklamsız, hafif ve tam donanım kontrolüyle çalışan gerçek bir **Samsung Galaxy S26** sanal Android telefon masaüstü uygulamasıdır.
+[Türkçe](#türkçe) | [English](#english) | [Wiki](https://github.com/edizdar/S26-Virtual-Android-Emulator/wiki) | [Releases](https://github.com/edizdar/S26-Virtual-Android-Emulator/releases)
 
-> **Geliştirici:** [Erol Dizdar](https://www.eroldizdar.tr) — [https://www.eroldizdar.tr](https://www.eroldizdar.tr)
+> **Geliştirici / Developer:** [Erol Dizdar](https://www.eroldizdar.tr) — [https://www.eroldizdar.tr](https://www.eroldizdar.tr)
 
----
+## Ekran Görüntüleri / Screenshots
 
-## Ekran Görüntüleri
-
-| Ana Arayüz ve Araçlar | Türkçe Donanım Ayarları |
+| Ana Arayüz ve Araçlar / Main UI & Tools | Donanım Ayarları / Hardware Settings |
 | :---: | :---: |
 | ![S26 Virtual Android Ana Ekran](docs/assets/screenshot-main.png) | ![S26 Virtual Android Donanım Ayarları](docs/assets/screenshot-donanim.png) |
 
 ---
 
-## Neden S26 Virtual Android?
-- **Reklamsız ve Temiz:** BlueStacks / LDPlayer gibi ağır, reklamlı ve arka planda servis bırakan emülatörlerin aksine pencereyi kapattığınızda RAM ve CPU kullanımı **%0'a düşer**.
-- **Google'ın İngilizce Emülatör Çerçevesi Yok:** Resmi Android Emulator arka planda tamamen gizli (`-no-window`) çalışır; siz yalnızca **Samsung Galaxy S26** çerçevesi ve **%100 Türkçe** kontrol panelini görürsünüz.
-- **Gerçek Android + Google Play Store:** WhatsApp, Instagram, YouTube, mobil oyunlar ve geliştirici testleri birebir gerçek telefon gibi çalışır ve verileriniz kalıcı olarak kaydedilir.
+## Türkçe
 
----
+**S26 Virtual Android Emulator**, Windows bilgisayarınızda **%100 Türkçe** arayüzle, reklamsız, hafif ve tam donanım kontrolüyle çalışan gerçek bir **Samsung Galaxy S26** sanal Android telefon masaüstü uygulamasıdır.
 
-## Tüm Özellikler
+### Öne Çıkan Özellikler
+- **Reklamsız ve Hafif:** Resmi Android Emulator arka planda gizli (`-no-window`) çalışır; pencereyi kapattığınızda RAM ve CPU kullanımı **%0'a düşer**.
+- **Gerçek Android + Google Play Store:** WhatsApp, Instagram, YouTube, oyunlar ve test araçları kalıcı depolamayla gerçek telefon gibi çalışır.
+- **60 FPS Gömülü Ekran:** `scrcpy` OpenGL renderer ile gecikmesiz görüntü; açılışta `wm size/density reset` ile doğal dikey **1080×2340 @ 420 DPI** görünüm.
+- **Samsung One UI Alt Sanal Tuşlar:** Her zaman erişilebilir `|||` (Son Uygulamalar), `◯` (Ana Ekran) ve `◁` (Geri).
+- **Ayrı Ekran Görüntüsü Seçenekleri:** Tek tıkla **PC'ye** (`screenshots/`) veya doğrudan **Telefon Galerisine** (`Pictures/Screenshots`).
+- **%100 Türkçe Kontrol Paneli:**
+  - **Araçlar:** APK kurma, PC'den telefona dosya gönderme, PC/Telefon ekran görüntüsü, dil ayarları, ekranı yeniden bağlama, temiz başlatma (*Cold Boot*).
+  - **Donanım (Açılır Menülü):** Ekran profili (`S26 FHD+`, `S26 Ultra QHD+`, `Hafif HD+`), RAM (2–12 GB), CPU (2–8 çekirdek), 60/90/120 Hz, GPU modu, depolama (8–64 GB), ön/arka kamera, Hızlı Açılış.
+  - **Konum & Ağ:** Hazır şehirler veya koordinatla GPS, 5G/LTE/3G/2G ağ hızı, gelen arama ve SMS simülasyonu.
+  - **Batarya:** Pil seviyesi (%0–%100) ve şarj durumu.
 
-### Telefon Deneyimi ve Arayüz
-- **Samsung Galaxy S26 Çerçeve Tasarımı:** Koyu Titanium/One UI estetiği, üst-orta kamera deliği ve ekranınızın DPI ölçeğine göre otomatik boyutlanan pencere.
-- **60 FPS Gecikmesiz Görüntü:** [scrcpy](https://github.com/Genymobile/scrcpy) üzerinden Direct3D11 donanım hızlandırmalı, tam fare/dokunma, kaydırma ve bilgisayar klavyesi destekli ekran.
-- **Samsung One UI Alt Sanal Tuşlar:** Telefon ekranının hemen altında her zaman erişilebilir **`|||`** (Son Uygulamalar), **`◯`** (Ana Ekran) ve **`◁`** (Geri) tuşları.
-- **Canlı Sistem Monitörü:** Üst panelde anlık bağlantı durumu (*Çalışıyor / Başlatılıyor / Kapalı*) ve canlı RAM kullanımı (GB/MB).
+### Gereksinimler
+- Windows 10 / 11 (64-bit), BIOS sanallaştırma aktif (Intel VT-x / AMD-V)
+- Python 3.10+
+- Android SDK (`emulator`, `platform-tools`, `cmdline-tools` ve Google Play içeren `x86_64` sistem imajı)
 
-### Hızlı Kontroller
-- **Güç / Kilit**, **Ses Aç**, **Ses Kıs**
-- **Dikey / Yatay Ekran Döndürme** (çerçeve otomatik yatay moda geçer)
-- **Tek Tıkla Ekran Görüntüsü** (`screenshots/` klasörüne PNG olarak kaydedilir)
-- **Geri**, **Ana Ekran**, **Son Uygulamalar**
-
-### %100 Türkçe Ayarlar Paneli
-1. **Araçlar Sekmesi:**
-   - Tek tıkla `.apk` uygulama/oyun kurma
-   - Bilgisayardan telefonun `Downloads` klasörüne dosya gönderme
-   - Ekran görüntüleri klasörünü açma
-   - Android sistem dil ayarlarını tek tıkla açma
-   - Ekran bağlantısını yenileme ve Temiz Yeniden Başlatma (*Cold Boot*)
-2. **Donanım Sekmesi (`config.ini` yönetimi):**
-   - **Ekran Profilleri:** *Samsung Galaxy S26 (FHD+ 1080×2340)*, *Samsung Galaxy S26 Ultra (QHD+ 1440×3120)*, *Hafif Mod (HD+ 720×1560)*
-   - **RAM Bellek:** 2 GB – 12 GB
-   - **İşlemci (CPU):** 2 – 8 Çekirdek
-   - **Yenileme Hızı:** 60 Hz / 90 Hz / 120 Hz
-   - **GPU Hızlandırma:** Host Ekran Kartı / Otomatik / Yazılım Uyumluluk Modu
-   - **Dahili Depolama:** 8 GB – 64 GB
-   - **Kamera:** Arka ve Ön kamera için Sanal Sahne / Bilgisayar Kamerası (Webcam) / Emulated
-   - **Hızlı Açılış (Quick Boot):** Açık / Kapalı
-3. **Konum & Ağ Sekmesi:**
-   - **GPS Değiştirici:** Hazır şehirler (*İstanbul, Ankara, İzmir, Antalya, Londra, New York, Tokyo*) veya özel Enlem/Boylam girişi
-   - **Mobil Ağ Hızı Simülasyonu:** Tam Hız (5G/Wi-Fi), 4G/LTE, 3G (UMTS), 2G (EDGE)
-   - **Gelen Arama ve Sahte SMS Simülasyonu:** İstediğiniz numaradan arama başlatma/bitirme ve SMS gönderme
-4. **Batarya Sekmesi:**
-   - **Pil Seviyesi:** %0 – %100 canlı kaydırıcı
-   - **Şarj Durumu:** Şarj kablosu takılı / pil kullanımında geçişi
-
----
-
-## Gereksinimler
-- **İşletim Sistemi:** Windows 10 veya Windows 11 (64-bit) — BIOS sanallaştırma (Intel VT-x / AMD-V) aktif
-- **Python:** 3.10 veya üzeri
-- **Android SDK:** `emulator`, `platform-tools`, `cmdline-tools` ve Google Play içeren bir `x86_64` sistem imajı
-
----
-
-## Hızlı Kurulum (2 Adım)
+### Hızlı Kurulum ve Kullanım
 1. Depoyu indirin veya klonlayın:
    ```bash
    git clone https://github.com/edizdar/S26-Virtual-Android-Emulator.git
    cd S26-Virtual-Android-Emulator
    ```
-2. **`kurulum.bat`** dosyasına çift tıklayın.
-   - Otomatik olarak `.venv` sanal ortamını oluşturur, `PySide6` paketini kurar, en güncel taşınabilir `scrcpy` sürümünü indirir, `Samsung_Galaxy_S26` profilini hazırlar ve kurulum bitince uygulamayı otomatik başlatır.
-3. Sonraki kullanımlarda doğrudan **`Samsung-Galaxy-S26.vbs`** dosyasına çift tıklayarak (siyah komut penceresi olmadan) başlatabilirsiniz.
+2. **`kurulum.bat`** dosyasına çift tıklayın (otomatik `.venv`, `PySide6`, taşınabilir `scrcpy` ve `Samsung_Galaxy_S26` profil kurulumu yapar ve uygulamayı açar).
+3. Sonraki kullanımlarda **`Samsung-Galaxy-S26.vbs`** dosyasına çift tıklayın.
+
+### Dokümantasyon
+- [GitHub Wiki (TR/EN)](https://github.com/edizdar/S26-Virtual-Android-Emulator/wiki)
+- [Detaylı Dokümantasyon](docs/DOKUMANTASYON.md)
+- [Blog Tanıtım Yazısı](docs/BLOG_TANITIM_YAZISI.md)
 
 ---
 
-## Detaylı Dokümantasyon
-Kurulum ayrıntıları, mimari yapı, ortam değişkenleri ve sorun giderme rehberi için detaylı dokümana göz atın:
-- 📘 **[Detaylı Dokümantasyon (docs/DOKUMANTASYON.md)](docs/DOKUMANTASYON.md)**
-- 📝 **[Blog Tanıtım Yazısı (docs/BLOG_TANITIM_YAZISI.md)](docs/BLOG_TANITIM_YAZISI.md)**
+## English
+
+**S26 Virtual Android Emulator** is an ad-free, lightweight Windows desktop wrapper that runs a real **Samsung Galaxy S26** virtual Android phone with full hardware control and an embedded 60 FPS display.
+
+### Key Features
+- **Ad-Free & Lightweight:** Runs the official Android Emulator headless (`-no-window`); closing the window drops RAM and CPU usage back to **0%**.
+- **Real Android + Google Play Store:** Full Play Store access, apps, games, and persistent storage.
+- **60 FPS Embedded Display:** Uses `scrcpy` with `--render-driver=opengl` and resets stale display overrides on boot for native portrait **1080×2340 @ 420 DPI**.
+- **Samsung One UI Navigation Bar:** Persistent `|||` (Recents), `◯` (Home), and `◁` (Back) buttons below the screen.
+- **Separate Screenshot Buttons:** Save screenshots to **PC** (`screenshots/`) or directly to the **Phone Gallery** (`Pictures/Screenshots`).
+- **Full Control Panel (Turkish UI):**
+  - **Tools:** APK install, file push, PC/Phone screenshots, Android locale settings, reconnect screen, Cold Boot.
+  - **Hardware (Dropdown Menus):** Screen preset (`S26 FHD+`, `S26 Ultra QHD+`, `HD+`), RAM (2–12 GB), CPU cores (2–8), 60/90/120 Hz, GPU mode, storage (8–64 GB), cameras, Quick Boot.
+  - **Location & Network:** Preset cities or custom GPS coordinates, 5G/LTE/3G/2G throttling, incoming call and SMS simulation.
+  - **Battery:** Capacity slider (0–100%) and AC charging toggle.
+
+### Requirements
+- Windows 10 / 11 (64-bit) with hardware virtualization enabled (Intel VT-x / AMD-V)
+- Python 3.10+
+- Android SDK (`emulator`, `platform-tools`, `cmdline-tools`, and a Google Play `x86_64` system image)
+
+### Quick Setup & Usage
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/edizdar/S26-Virtual-Android-Emulator.git
+   cd S26-Virtual-Android-Emulator
+   ```
+2. Double-click **`kurulum.bat`** to create `.venv`, install `PySide6`, download portable `scrcpy`, configure the `Samsung_Galaxy_S26` AVD, and launch the app.
+3. For daily use, double-click **`Samsung-Galaxy-S26.vbs`** (windowless launcher).
+
+### Documentation
+- [GitHub Wiki (TR/EN)](https://github.com/edizdar/S26-Virtual-Android-Emulator/wiki)
+- [Detailed Technical Docs (TR)](docs/DOKUMANTASYON.md)
 
 ---
 
-## Geliştirici
-- **Erol Dizdar**
-- Web: **[https://www.eroldizdar.tr](https://www.eroldizdar.tr)**
-- GitHub: **[https://github.com/edizdar](https://github.com/edizdar)**
-
-## Lisans
-Bu proje [MIT Lisansı](LICENSE) altında açık kaynak olarak sunulmaktadır.
+## Geliştirici / Developer & License
+- **Erol Dizdar** — [https://www.eroldizdar.tr](https://www.eroldizdar.tr)
+- GitHub: [https://github.com/edizdar/S26-Virtual-Android-Emulator](https://github.com/edizdar/S26-Virtual-Android-Emulator)
+- Licensed under the [MIT License](LICENSE).

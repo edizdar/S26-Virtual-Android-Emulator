@@ -36,6 +36,7 @@ from backend import (
 )
 from screen_widget import ScrcpyScreenWidget
 
+APP_VERSION = "v1.1.0"
 
 DARK_QSS = """
 QMainWindow, QWidget {
@@ -276,7 +277,7 @@ class ActionWorker(QThread):
 class SamsungS26Window(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Samsung Galaxy S26 — Sanal Android Telefon")
+        self.setWindowTitle(f"Samsung Galaxy S26 — Sanal Android Telefon ({APP_VERSION})")
 
         # Adapt cleanly to user's actual screen working area (DPI-aware)
         avail = QApplication.primaryScreen().availableGeometry()
@@ -458,7 +459,7 @@ class SamsungS26Window(QMainWindow):
 
         # Developer Credit Footer
         credit_lbl = QLabel(
-            'Geliştirici: <b>Erol Dizdar</b> &nbsp;•&nbsp; '
+            f'{APP_VERSION} &nbsp;•&nbsp; Geliştirici: <b>Erol Dizdar</b> &nbsp;•&nbsp; '
             '<a href="https://www.eroldizdar.tr" style="color:#5B9BFF; text-decoration:none;">'
             'www.eroldizdar.tr</a>'
         )
