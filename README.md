@@ -48,6 +48,25 @@
 2. **`kurulum.bat`** dosyasına çift tıklayın (otomatik `.venv`, `PySide6`, taşınabilir `scrcpy` ve `Samsung_Galaxy_S26` profil kurulumu yapar ve uygulamayı açar).
 3. Sonraki kullanımlarda **`Samsung-Galaxy-S26.vbs`** dosyasına çift tıklayın.
 
+### Yeni Bilgisayara Geçiş ve Yedekleme
+1. Yeni Windows bilgisayarda depoyu klonlayıp **`kurulum.bat`** dosyasını çalıştırın (`.venv`, `PySide6`, `scrcpy` ve yeni `Samsung_Galaxy_S26` profili otomatik hazırlanır).
+2. Mevcut telefon verilerinizi ve yüklü uygulamalarınızı taşımak istiyorsanız, emülatör **tamamen kapalıyken** aşağıdaki klasör ve dosyayı yeni bilgisayardaki aynı konuma kopyalayın:
+   - `C:\Users\<kullanıcı>\.android\avd\Samsung_Galaxy_S26.avd`
+   - `C:\Users\<kullanıcı>\.android\avd\Samsung_Galaxy_S26.ini` *(dosya içindeki kullanıcı yolunu yeni kullanıcı adınıza göre güncelleyin)*
+
+### Uyarılar — Yapılması ve Yapılmaması Gerekenler
+
+**Yapılması Gerekenler:**
+- BIOS/UEFI üzerinden donanım sanallaştırmayı (**Intel VT-x / AMD-V**) etkin tutun.
+- Ekran kartı sürücülerinizi **OpenGL 4.6** destekli güncel WHQL sürümde tutun (`-gpu host` ve `scrcpy` donanım hızlandırmalı OpenGL gerektirir).
+- Hızlandırma (`AEHD`) hatası alırsanız Windows özelliklerinden **Hyper-V**, **Sanal Makine Platformu (`VirtualMachinePlatform`)**, **Windows Hipervizör Platformu (`HypervisorPlatform`)** ve **Bellek Bütünlüğü (HVCI)** seçeneklerini kapatın veya yönetici PowerShell'de `bcdedit /set hypervisorlaunchtype off` çalıştırıp bilgisayarı yeniden başlatın.
+- Emülatörü her zaman uygulama penceresinden temizce kapatın.
+
+**Yapılmaması Gerekenler:**
+- **`aehd.sys` v2.2** ile **Hyper-V / `VirtualMachinePlatform` / `HypervisorPlatform` / Bellek Bütünlüğü (HVCI)** aynı anda açılmamalıdır; emülatör donanım hızlandırması çalışmaz veya hata verir.
+- Bilgisayarı **Microsoft Temel Görüntü Bağdaştırıcısı** sürücüsüyle bırakmayın (`-gpu host` ve `scrcpy` OpenGL 4.6 başlatılamaz).
+- Emülatör açılırken veya anlık görüntü (snapshot) kaydederken süreci Görev Yöneticisi'nden zorla sonlandırmayın (AVD disk görüntüsü bozulabilir).
+
 ### Dokümantasyon
 - [GitHub Wiki (TR/EN)](https://github.com/edizdar/S26-Virtual-Android-Emulator/wiki)
 - [Detaylı Dokümantasyon](docs/DOKUMANTASYON.md)
@@ -84,6 +103,25 @@
    ```
 2. Double-click **`kurulum.bat`** to create `.venv`, install `PySide6`, download portable `scrcpy`, configure the `Samsung_Galaxy_S26` AVD, and launch the app.
 3. For daily use, double-click **`Samsung-Galaxy-S26.vbs`** (windowless launcher).
+
+### Moving to a New PC & Backup
+1. Clone the repository on the new Windows PC and run **`kurulum.bat`** to automatically set up `.venv`, `PySide6`, `scrcpy`, and a fresh `Samsung_Galaxy_S26` AVD profile.
+2. To migrate your existing apps and phone data, make sure the emulator is **completely closed**, then copy these two items to the same path on the new PC:
+   - `C:\Users\<username>\.android\avd\Samsung_Galaxy_S26.avd`
+   - `C:\Users\<username>\.android\avd\Samsung_Galaxy_S26.ini` *(update the user path inside the `.ini` file if the Windows username changed)*
+
+### Warnings — Do's and Don'ts
+
+**Do:**
+- Keep hardware virtualization (**Intel VT-x / AMD-V**) enabled in BIOS/UEFI.
+- Keep your GPU drivers updated with **OpenGL 4.6** support (`-gpu host` and `scrcpy` require hardware-accelerated OpenGL).
+- If acceleration (`AEHD`) fails, disable **Hyper-V**, **Virtual Machine Platform (`VirtualMachinePlatform`)**, **Windows Hypervisor Platform (`HypervisorPlatform`)**, and **Memory Integrity (HVCI)**, or run `bcdedit /set hypervisorlaunchtype off` in an elevated PowerShell and reboot.
+- Always close the emulator cleanly via the app window.
+
+**Don't:**
+- Do not enable **Hyper-V / `VirtualMachinePlatform` / `HypervisorPlatform` / Memory Integrity (HVCI)** alongside **`aehd.sys` v2.2** — hardware acceleration will conflict or fail.
+- Do not run on **Microsoft Basic Display Adapter** (`-gpu host` and `scrcpy` OpenGL 4.6 require a proper GPU driver).
+- Do not force-kill the emulator mid-boot or while saving a snapshot (can corrupt the AVD disk image).
 
 ### Documentation
 - [GitHub Wiki (TR/EN)](https://github.com/edizdar/S26-Virtual-Android-Emulator/wiki)
